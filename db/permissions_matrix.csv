@@ -1,0 +1,6 @@
+Account,users,credentials,courses,grades,counselor_notes,Notes
+app_student,R (own row only),-,R,R (own grades only),R (own notes marked visible only),Row-level limits enforced by the application
+app_professor,R (their students: ID and display name only),-,R (their own courses),R/W (their students only),-,Row-level limits enforced by the application
+app_counselor,R (their students),-,R,R (read only; cannot change grades),R/W (read existing notes and write new ones),Segregation of duties: professors write grades; counselors cannot change them
+app_tech,R/W (manages roles and active status),W (UPDATE only; no SELECT on the hash),-,-,-,Can reset passwords but cannot read hashes; no access to grades or notes
+app_auth,R,R,-,-,-,Used only to check logins

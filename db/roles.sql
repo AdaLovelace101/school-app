@@ -1,3 +1,12 @@
+\getenv student_pw   DB_STUDENT_PASSWORD
+\getenv professor_pw DB_PROFESSOR_PASSWORD
+\getenv counselor_pw DB_COUNSELOR_PASSWORD
+\getenv tech_pw      DB_TECH_PASSWORD
+\getenv auth_pw      DB_AUTH_PASSWORD
+
+-- Student permissions
+CREATE ROLE app_student LOGIN PASSWORD :'student_pw';
+...
 -- Student permissions
 CREATE ROLE app_student LOGIN PASSWORD :'student_pw';
 GRANT SELECT ON users TO app_student;

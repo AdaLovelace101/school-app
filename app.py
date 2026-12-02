@@ -1,7 +1,8 @@
-from flask import Flask, render_template, redirect, url_for, flash
+from flask import Flask, render_template, redirect, url_for, flash, abort
 from flask_login import (LoginManager, UserMixin, login_user, logout_user,
                          login_required, current_user)
 from flask_wtf import CSRFProtect
+from functools import wraps
 from forms import LoginForm
 import config
 import db
@@ -40,6 +41,17 @@ def load_user(user_id):
     return User(row[0], row[1]) if row else None
 
 
+def role_required(*roles):
+    def wrapper(view):
+        @wraps(view)
+        def checked(*args, **kwargs):
+            if current_user.role not in roles:
+                abort(403)
+            return view(*args, **kwargs)
+        return checked
+    return wrapper
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
     form = LoginForm()
@@ -50,7 +62,7 @@ def login():
             login_user(User(person["id"], person["role"]))
             return redirect(url_for("home"))
         log.warning("login failed user=%s", form.username.data)
-        flash("Invalid username or password.")          
+        flash("Invalid username or password.")
     return render_template("login.html", form=form)
 
 
@@ -65,6 +77,35 @@ def home():
 def logout():
     logout_user()
     return redirect(url_for("login"))
+
+
+@app.route("/users")
+@login_required
+@role_required("tech")
+def users():
+    conn = db.get_connection("tech")
+    with conn.cursor() as cur:
+        cur.execute("SELECT user_id, username, display_name, role, is_active "
+                    "FROM users ORDER BY user_id")
+        rows = cur.fetchall()
+    conn.close()
+    return render_template("users.html", rows=rows)
+
+
+@app.route("/users/<int:user_id>/deactivate", methods=["POST"])
+@login_required
+@role_required("tech")
+def deactivate_user(user_id):
+    if str(user_id) == str(current_user.id):
+        abort(400)                       # tech can't deactivate their own account
+    conn = db.get_connection("tech")
+    with conn.cursor() as cur:
+        cur.execute("UPDATE users SET is_active = FALSE WHERE user_id = %s",
+                    (user_id,))
+    conn.commit()
+    conn.close()
+    log.info("user %s deactivated by user %s", user_id, current_user.id)
+    return redirect(url_for("users"))
 
 
 if __name__ == "__main__":

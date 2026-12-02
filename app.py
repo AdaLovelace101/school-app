@@ -35,7 +35,7 @@ def load_user(user_id):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     form = LoginForm()
-    if form.validate_on_submit():                       # runs your validators + CSRF check
+    if form.validate_on_submit():                       # runs  validators + CSRF check
         person = auth.check_login(form.username.data, form.password.data)
         if person:
             login_user(User(person["id"], person["role"]))

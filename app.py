@@ -6,6 +6,14 @@ from forms import LoginForm
 import config
 import db
 import auth
+import logging
+
+logging.basicConfig(
+    filename="auth.log",
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(message)s",
+)
+log = logging.getLogger("auth")
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = config.SECRET_KEY
@@ -35,12 +43,14 @@ def load_user(user_id):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     form = LoginForm()
-    if form.validate_on_submit():                       # runs  validators + CSRF check
+    if form.validate_on_submit():                       # runs validators + CSRF check
         person = auth.check_login(form.username.data, form.password.data)
         if person:
+            log.info("login success user=%s", form.username.data)
             login_user(User(person["id"], person["role"]))
             return redirect(url_for("home"))
-        flash("Invalid username or password.")          # same message for every failure
+        log.warning("login failed user=%s", form.username.data)
+        flash("Invalid username or password.")          
     return render_template("login.html", form=form)
 
 

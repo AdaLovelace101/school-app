@@ -1,0 +1,21 @@
+<h1>Student notes</h1>
+<form method="get" action="{{ url_for('notes') }}">
+    <input type="text" name="q" value="{{ q }}" maxlength="50" placeholder="Search student name">
+    <button type="submit">Search</button>
+</form>
+{% for s in students %}
+<h2>{{ s[1] }}</h2>
+<ul>
+    {% for n in note_rows if n[0] == s[0] %}
+    <li>{{ n[1] }} ({{ n[2] }}){% if n[3] %} - shared with student{% endif %}</li>
+    {% endfor %}
+</ul>
+<form method="post" action="{{ url_for('add_note') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="student_id" value="{{ s[0] }}">
+    <textarea name="note" maxlength="1000" required></textarea>
+    <label><input type="checkbox" name="visible"> Share with student</label>
+    <button type="submit">Add note</button>
+</form>
+{% endfor %}
+<p><a href="{{ url_for('home') }}">Home</a></p>

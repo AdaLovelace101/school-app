@@ -160,5 +160,68 @@ def set_grade(grade_id):
         abort(404)                       # not this professor's grade
     log.info("grade %s set by professor %s", grade_id, current_user.id)
     return redirect(url_for("my_courses"))
+@app.route("/notes")
+@login_required
+@role_required("counselor")
+def notes():
+    q = request.args.get("q", "").strip()[:50]
+    students, note_rows = [], []
+    if q:
+        conn = db.get_connection("counselor")
+        with conn.cursor() as cur:
+            cur.execute("SELECT user_id, display_name FROM users "
+                        "WHERE role = 'student' AND display_name ILIKE %s "
+                        "ORDER BY display_name", ("%" + q + "%",))
+            students = cur.fetchall()
+            ids = [s[0] for s in students]
+            if ids:
+                cur.execute("SELECT student_id, note, created_at, visible_to_student "
+                            "FROM counselor_notes WHERE student_id = ANY(%s) "
+                            "ORDER BY created_at DESC", (ids,))
+                note_rows = cur.fetchall()
+        conn.close()
+    return render_template("notes.html", q=q, students=students, note_rows=note_rows)
+
+
+@app.route("/notes/add", methods=["POST"])
+@login_required
+@role_required("counselor")
+def add_note():
+    try:
+        student_id = int(request.form.get("student_id", ""))
+    except ValueError:
+        abort(400)
+    text = request.form.get("note", "").strip()
+    if not 1 <= len(text) <= 1000:
+        abort(400)
+    visible = request.form.get("visible") == "on"
+    conn = db.get_connection("counselor")
+    with conn.cursor() as cur:
+        cur.execute("SELECT 1 FROM users WHERE user_id = %s AND role = 'student'",
+                    (student_id,))
+        if cur.fetchone() is None:
+            conn.close()
+            abort(404)
+        cur.execute("INSERT INTO counselor_notes "
+                    "(student_id, counselor_id, note, visible_to_student) "
+                    "VALUES (%s, %s, %s, %s)",
+                    (student_id, current_user.id, text, visible))
+    conn.commit()
+    conn.close()
+    log.info("note added for student %s by counselor %s", student_id, current_user.id)
+    return redirect(url_for("notes"))
+@app.route("/my-notes")
+@login_required
+@role_required("student")
+def my_notes():
+    conn = db.get_connection("student")
+    with conn.cursor() as cur:
+        cur.execute("SELECT note, created_at FROM counselor_notes "
+                    "WHERE student_id = %s AND visible_to_student "
+                    "ORDER BY created_at DESC",
+                    (current_user.id,))
+        rows = cur.fetchall()
+    conn.close()
+    return render_template("my_notes.html", rows=rows)
 if __name__ == "__main__":
     app.run()

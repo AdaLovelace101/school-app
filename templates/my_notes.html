@@ -1,0 +1,9 @@
+<h1>My notes</h1>
+<ul>
+    {% for r in rows %}
+    <li>{{ r[0] }} ({{ r[1] }})</li>
+    {% else %}
+    <li>No shared notes yet.</li>
+    {% endfor %}
+</ul>
+<p><a href="{{ url_for('home') }}">Home</a></p>

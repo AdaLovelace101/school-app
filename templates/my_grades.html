@@ -1,0 +1,8 @@
+<h1>My grades</h1>
+<table>
+    <tr><th>Course</th><th>Grade</th></tr>
+    {% for r in rows %}
+    <tr><td>{{ r[0] }}</td><td>{{ r[1] or "Not graded yet" }}</td></tr>
+    {% endfor %}
+</table>
+<p><a href="{{ url_for('home') }}">Home</a></p>

@@ -1,4 +1,4 @@
-from flask import Flask, render_template, redirect, url_for, flash, abort
+from flask import Flask, render_template, redirect, url_for, flash, abort, request
 from flask_login import (LoginManager, UserMixin, login_user, logout_user,
                          login_required, current_user)
 from flask_wtf import CSRFProtect
@@ -107,6 +107,58 @@ def deactivate_user(user_id):
     log.info("user %s deactivated by user %s", user_id, current_user.id)
     return redirect(url_for("users"))
 
+@app.route("/my-grades")
+@login_required
+@role_required("student")
+def my_grades():
+    conn = db.get_connection("student")
+    with conn.cursor() as cur:
+        cur.execute("SELECT c.course_name, g.letter_grade "
+                    "FROM grades g JOIN courses c ON c.course_id = g.course_id "
+                    "WHERE g.student_id = %s ORDER BY c.course_name",
+                    (current_user.id,))
+        rows = cur.fetchall()
+    conn.close()
+    return render_template("my_grades.html", rows=rows)
+VALID_GRADES = ["A", "B", "C", "D", "F"]
 
+
+@app.route("/my-courses")
+@login_required
+@role_required("professor")
+def my_courses():
+    conn = db.get_connection("professor")
+    with conn.cursor() as cur:
+        cur.execute("SELECT g.grade_id, u.display_name, c.course_name, g.letter_grade "
+                    "FROM grades g "
+                    "JOIN courses c ON c.course_id = g.course_id "
+                    "JOIN users u ON u.user_id = g.student_id "
+                    "WHERE c.professor_id = %s ORDER BY c.course_name, u.display_name",
+                    (current_user.id,))
+        rows = cur.fetchall()
+    conn.close()
+    return render_template("my_courses.html", rows=rows, grades=VALID_GRADES)
+
+
+@app.route("/grades/<int:grade_id>", methods=["POST"])
+@login_required
+@role_required("professor")
+def set_grade(grade_id):
+    letter = request.form.get("letter_grade", "")
+    if letter not in VALID_GRADES:
+        abort(400)
+    conn = db.get_connection("professor")
+    with conn.cursor() as cur:
+        cur.execute("UPDATE grades SET letter_grade = %s "
+                    "WHERE grade_id = %s AND course_id IN "
+                    "(SELECT course_id FROM courses WHERE professor_id = %s)",
+                    (letter, grade_id, current_user.id))
+        changed = cur.rowcount
+    conn.commit()
+    conn.close()
+    if changed == 0:
+        abort(404)                       # not this professor's grade
+    log.info("grade %s set by professor %s", grade_id, current_user.id)
+    return redirect(url_for("my_courses"))
 if __name__ == "__main__":
     app.run()

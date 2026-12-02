@@ -1,0 +1,21 @@
+<h1>My courses</h1>
+<table>
+    <tr><th>Course</th><th>Student</th><th>Grade</th><th>Set grade</th></tr>
+    {% for r in rows %}
+    <tr>
+        <td>{{ r[2] }}</td>
+        <td>{{ r[1] }}</td>
+        <td>{{ r[3] or "Not graded yet" }}</td>
+        <td>
+            <form method="post" action="{{ url_for('set_grade', grade_id=r[0]) }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <select name="letter_grade">
+                    {% for g in grades %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+                </select>
+                <button type="submit">Save</button>
+            </form>
+        </td>
+    </tr>
+    {% endfor %}
+</table>
+<p><a href="{{ url_for('home') }}">Home</a></p>

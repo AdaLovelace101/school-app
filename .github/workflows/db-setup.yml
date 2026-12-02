@@ -28,6 +28,9 @@ jobs:
       PGUSER: postgres
       PGDATABASE: school_app
       PGPASSWORD: ${{ secrets.DB_PASSWORD }}
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_NAME: school_app
       DB_STUDENT_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_PROFESSOR_PASSWORD: ${{ secrets.DB_PASSWORD }}
       DB_COUNSELOR_PASSWORD: ${{ secrets.DB_PASSWORD }}
@@ -35,10 +38,17 @@ jobs:
       DB_AUTH_PASSWORD: ${{ secrets.DB_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python packages
+        run: pip install -r requirements.txt
       - name: Create tables
         run: psql -v ON_ERROR_STOP=1 -f db/schema.sql
       - name: Create roles and grants
         run: psql -v ON_ERROR_STOP=1 -f db/roles.sql
+      - name: Seed sample users
+        run: python seed_users.py
       - name: Load sample data
         run: psql -v ON_ERROR_STOP=1 -f db/sample_data.sql
       - name: Show tables

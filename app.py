@@ -3,10 +3,13 @@ from flask_login import (LoginManager, UserMixin, login_user, logout_user,
                          login_required, current_user)
 from flask_wtf import CSRFProtect
 from functools import wraps
-from forms import LoginForm
+from argon2 import PasswordHasher
+import psycopg
+from forms import LoginForm, CreateUserForm
 import config
 import db
 import auth
+import policy
 import logging
 
 logging.basicConfig(
@@ -15,6 +18,7 @@ logging.basicConfig(
     format="%(asctime)s %(levelname)s %(message)s",
 )
 log = logging.getLogger("auth")
+ph = PasswordHasher()
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = config.SECRET_KEY
@@ -107,6 +111,42 @@ def deactivate_user(user_id):
     log.info("user %s deactivated by user %s", user_id, current_user.id)
     return redirect(url_for("users"))
 
+
+@app.route("/users/new", methods=["GET", "POST"])
+@login_required
+@role_required("tech")
+def new_user():
+    form = CreateUserForm()
+    if form.validate_on_submit():
+        problem = policy.check_password_policy(form.password.data, form.username.data)
+        if problem:
+            flash(problem)
+        else:
+            conn = db.get_connection("tech")
+            created = False
+            try:
+                with conn.cursor() as cur:
+                    cur.execute("INSERT INTO users (username, display_name, email, role) "
+                                "VALUES (%s, %s, %s, %s) RETURNING user_id",
+                                (form.username.data, form.display_name.data,
+                                 form.email.data, form.role.data))
+                    new_id = cur.fetchone()[0]
+                    cur.execute("INSERT INTO credentials (user_id, password_hash) "
+                                "VALUES (%s, %s)",
+                                (new_id, ph.hash(form.password.data)))
+                conn.commit()
+                created = True
+            except psycopg.errors.UniqueViolation:
+                conn.rollback()
+                flash("That username or email is already in use.")
+            finally:
+                conn.close()
+            if created:
+                log.info("user %s created by user %s", new_id, current_user.id)
+                return redirect(url_for("users"))
+    return render_template("new_user.html", form=form)
+
+
 @app.route("/my-grades")
 @login_required
 @role_required("student")
@@ -120,6 +160,23 @@ def my_grades():
         rows = cur.fetchall()
     conn.close()
     return render_template("my_grades.html", rows=rows)
+
+
+@app.route("/my-notes")
+@login_required
+@role_required("student")
+def my_notes():
+    conn = db.get_connection("student")
+    with conn.cursor() as cur:
+        cur.execute("SELECT note, created_at FROM counselor_notes "
+                    "WHERE student_id = %s AND visible_to_student "
+                    "ORDER BY created_at DESC",
+                    (current_user.id,))
+        rows = cur.fetchall()
+    conn.close()
+    return render_template("my_notes.html", rows=rows)
+
+
 VALID_GRADES = ["A", "B", "C", "D", "F"]
 
 
@@ -160,6 +217,8 @@ def set_grade(grade_id):
         abort(404)                       # not this professor's grade
     log.info("grade %s set by professor %s", grade_id, current_user.id)
     return redirect(url_for("my_courses"))
+
+
 @app.route("/notes")
 @login_required
 @role_required("counselor")
@@ -210,18 +269,20 @@ def add_note():
     conn.close()
     log.info("note added for student %s by counselor %s", student_id, current_user.id)
     return redirect(url_for("notes"))
-@app.route("/my-notes")
-@login_required
-@role_required("student")
-def my_notes():
-    conn = db.get_connection("student")
-    with conn.cursor() as cur:
-        cur.execute("SELECT note, created_at FROM counselor_notes "
-                    "WHERE student_id = %s AND visible_to_student "
-                    "ORDER BY created_at DESC",
-                    (current_user.id,))
-        rows = cur.fetchall()
-    conn.close()
-    return render_template("my_notes.html", rows=rows)
+
+
+@app.errorhandler(400)
+@app.errorhandler(403)
+@app.errorhandler(404)
+def client_error(error):
+    return render_template("error.html", message="That request could not be completed."), error.code
+
+
+@app.errorhandler(500)
+def server_error(error):
+    log.exception("unhandled server error")
+    return render_template("error.html", message="Something went wrong. Please try again."), 500
+
+
 if __name__ == "__main__":
     app.run()

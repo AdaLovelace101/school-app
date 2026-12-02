@@ -6,9 +6,6 @@
 
 -- Student permissions
 CREATE ROLE app_student LOGIN PASSWORD :'student_pw';
-...
--- Student permissions
-CREATE ROLE app_student LOGIN PASSWORD :'student_pw';
 GRANT SELECT ON users TO app_student;
 GRANT SELECT ON courses TO app_student;
 GRANT SELECT ON grades TO app_student;

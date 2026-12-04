@@ -59,7 +59,7 @@ def role_required(*roles):
 @app.route("/login", methods=["GET", "POST"])
 def login():
     form = LoginForm()
-    if form.validate_on_submit():                       # runs validators + CSRF check
+    if form.validate_on_submit():                       # runs validators
         person = auth.check_login(form.username.data, form.password.data)
         if person:
             log.info("login success user=%s", form.username.data)

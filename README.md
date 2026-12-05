@@ -111,18 +111,12 @@ The full table-by-table permissions are in `db/permissions_matrix.csv`.
 
 ## Password policy
 
-Aligned with NIST SP 800-63B: at least 10 and at most 128 characters, no commonly used passwords, and no username inside the password. Complexity rules and forced periodic changes are intentionally not used.
+The passwords require at least 10 and at most 128 characters, no commonly used passwords, and no username inside the password. Complexity rules and forced periodic changes are intentionally not used due to the complexity. Also, due to the nature of the app running locally it would be impractical to add to the app. 
 
 ## Notes
 
 - If `FLASK_SECRET_KEY` isn't set, sessions end when the app restarts.
 - `auth.log` is created when the app first runs.
 - A GitHub Actions workflow (`.github/workflows/db-setup.yml`) builds the database from the setup scripts on a clean PostgreSQL server.
-
-## Troubleshooting
-
-- **`psql` is not recognized:** add PostgreSQL's `bin` folder to your PATH (for example `C:\Program Files\PostgreSQL\18\bin`).
-- **"Missing required settings":** a variable is missing from `.env`.
-- **"password authentication failed" for an `app_` account:** the password in `.env` doesn't match the one `roles.sql` used. Reload `.env` and reset the password with `ALTER ROLE`.
-##Screenshots
+## Screenshots
 ![Professor grading screen](screenshots/Professor-Grading-Screen.png)

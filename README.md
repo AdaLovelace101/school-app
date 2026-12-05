@@ -118,3 +118,5 @@ The passwords require at least 10 and at most 128 characters, no commonly used p
 - If `FLASK_SECRET_KEY` isn't set, sessions end when the app restarts.
 - `auth.log` is created when the app first runs.
 - A GitHub Actions workflow (`.github/workflows/db-setup.yml`) builds the database from the setup scripts on a clean PostgreSQL server.
+## Screenshots
+![Professor grading screen](screenshots/Professor-Grading-Screen.png)

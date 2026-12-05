@@ -124,3 +124,7 @@ Aligned with NIST SP 800-63B: at least 10 and at most 128 characters, no commonl
 - **`psql` is not recognized:** add PostgreSQL's `bin` folder to your PATH (for example `C:\Program Files\PostgreSQL\18\bin`).
 - **"Missing required settings":** a variable is missing from `.env`.
 - **"password authentication failed" for an `app_` account:** the password in `.env` doesn't match the one `roles.sql` used. Reload `.env` and reset the password with `ALTER ROLE`.
+##Screenshots
+Tech view: can add and revoke accounts.
+![Tech view](screenshots/Tech Manage screen.png)
+
